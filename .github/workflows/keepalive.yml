@@ -1,0 +1,59 @@
+# Keep Azure Control Plane + Supabase free project from sleeping / pausing.
+# Pings GET /health which runs a DB read (SELECT-equivalent via memories limit 1).
+#
+# Repo secret required:
+#   CORTEX_API_BASE  e.g. https://cortex-api.desertecho.org  (no trailing slash)
+#
+# Optional until API is deployed: workflow still no-ops cleanly if secret missing
+# when using continue-on-error — remove after first deploy.
+
+name: cortex-keepalive
+
+on:
+  schedule:
+    # Every 15 minutes — defeats Azure free/serverless idle unload
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: cortex-keepalive
+  cancel-in-progress: true
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require CORTEX_API_BASE
+        env:
+          BASE: ${{ secrets.CORTEX_API_BASE }}
+        run: |
+          if [ -z "$BASE" ]; then
+            echo "::error::Set repo secret CORTEX_API_BASE (e.g. https://your-api.example.com)"
+            exit 1
+          fi
+          echo "Pinging ${BASE}/health"
+
+      - name: GET /health
+        env:
+          BASE: ${{ secrets.CORTEX_API_BASE }}
+        run: |
+          set -euo pipefail
+          url="${BASE%/}/health"
+          code=$(curl -sS -o /tmp/cortex-health.json -w "%{http_code}" --max-time 60 "$url" || true)
+          echo "HTTP $code"
+          cat /tmp/cortex-health.json || true
+          echo
+          if [ "$code" != "200" ]; then
+            echo "::error::health check failed with HTTP $code"
+            exit 1
+          fi
+          # Ensure JSON reports ok
+          if command -v jq >/dev/null 2>&1; then
+            ok=$(jq -r '.ok // false' /tmp/cortex-health.json)
+            if [ "$ok" != "true" ]; then
+              echo "::error::health body ok != true"
+              exit 1
+            fi
+          fi
+          echo "keep-alive ok"
