@@ -49,8 +49,46 @@ An agent proposing to reverse one of these must flag it here first.
 - Node / TypeScript. Chosen for strongest remote-MCP support.
 
 ### Open blockers
-- Confirm Azure resource type (App Service F1 will choke; prefer B1s free
-  VM or Container Apps min-replicas=1).
+- ~~Confirm Azure resource type~~ → **resolved 2026-07-13** (see entry below).
+- Deploy Control Plane to Azure Container Apps; set GitHub secret `CORTEX_API_BASE`
+  to the live HTTP base (not localhost). Keep-alive stays inactive until that secret exists.
+
+---
+
+## 2026-07-13 — Azure host locked: Container Apps min-replicas=1
+
+**Confirmed (Grok).** No hard cost/quota blocker for personal v1.
+
+- **Platform:** Azure Container Apps (Consumption), existing env
+  `cortex-staging-cae` in `cortex-staging-rg` (West US 2).
+- **Scale:** `minReplicas=1`, `maxReplicas` small (e.g. 2–3). Always-on at idle
+  rate so remote MCP does not die on scale-to-zero cold starts.
+- **Cost note:** Not free forever — free grant is ~180k vCPU-s / 360k GiB-s / mo.
+  One warm 0.25 vCPU replica will exceed free grant; expect **low single-digit
+  to ~$10–15/mo** order of magnitude (idle rate after free grant), not App Service
+  B1 pricing. Objection only if absolute $0 is required (then scale-to-zero +
+  keep-alive, accepting MCP cold starts).
+- **Reject for API:** App Service F1 (no Always On; sleeps). SWA managed
+  Functions (long cold starts).
+- **Hostname split (important):**
+  - `cortex.desertecho.org` → **frontend shell** (Azure Static Web Apps) — leave it.
+  - Backend doors → **`cortex-api.desertecho.org`** (already resolves; Cloudflare).
+    Do not put the Control Plane on the SWA hostname.
+- **Ports:** Prefer **one Container App ingress targetPort** with both doors on
+  the same process (`/health`, `/v1/*`, `/mcp`). Dual listen :8787+:8788 is fine
+  locally; ACA ingress maps one external HTTPS port unless we add multi-port
+  complexity. Deploy-time: merge MCP route onto the HTTP server or use
+  additionalPortMappings only if required.
+- **Keep-alive:** `.github/workflows/keepalive.yml` already pings
+  `${{ secrets.CORTEX_API_BASE }}/health` — **not** localhost and **not**
+  `.env`. Local `.env` PORT is for dev only. Set repo secret after deploy, e.g.
+  `CORTEX_API_BASE=https://cortex-api.desertecho.org` (no trailing slash).
+- **Secrets on the app:** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (or
+  `sb_secret_…`), `CORTEX_API_KEY` as Container App secrets/env.
+
+### Log timing
+Decision logged **on confirm**, not only after deploy. A separate dated entry
+should record the live FQDN + secret set once deploy succeeds.
 
 ---
 
@@ -58,6 +96,6 @@ An agent proposing to reverse one of these must flag it here first.
 
 - **Keep-alive method:** GitHub Action every 15m hits `GET {CORTEX_API_BASE}/health`.
   `/health` must touch Supabase (memories select limit 1) so both Azure idle and
-  Supabase 7-day pause are covered. Secret: `CORTEX_API_BASE`.
+  Supabase 7-day pause are covered. Secret: `CORTEX_API_BASE` (deployed host only).
 - **Layout:** `db/migrations/` schema only; `backend/src/core/` single brain;
   `http/` + `mcp/` are doors only. No root scripts. One repo per project under Dev/.
