@@ -92,6 +92,33 @@ should record the live FQDN + secret set once deploy succeeds.
 
 ---
 
+## 2026-07-13 — deploy-complete (Control Plane on Container Apps)
+
+- **App:** `cortex-api` in `cortex-staging-rg` / env `cortex-staging-cae`
+- **Live FQDN (ACA default):**  
+  `https://cortex-api.wittyfield-c42e8745.westus2.azurecontainerapps.io`
+- **Ingress:** single targetPort **8787** — both doors:
+  - HTTP: `GET /health`, `POST /v1/*`
+  - MCP: `POST /mcp` (merged onto same process — see `backend/src/mcp/mount.ts`)
+- **Scale:** minReplicas=1, maxReplicas=3, cpu 0.5 / mem 1Gi, image `node:22-alpine`
+- **Secrets set on app:** `package-url`, `supabase-url`, `supabase-service-role-key`,
+  `cortex-api-key` (maps to SUPABASE_* / CORTEX_API_KEY / PACKAGE_URL)
+- **Deploy method:** tarball on `cortexstagingst` blob + startup curl (ACR Tasks
+  blocked on this subscription: `TasksOperationsNotAllowed`)
+- **Verified:** `GET /health` → 200 `db:ok`; retain/recall smoke on deployed host
+- **Custom domain `cortex-api.desertecho.org`:** pending DNS  
+  Required TXT: `asuid.cortex-api.desertecho.org` →  
+  `506CB6CA3AD0DD63DD9337382F6B6DF062B341D2D860528C0F4996A55E896934`  
+  Then CNAME `cortex-api` → ACA FQDN (or Cloudflare → Azure). Re-run hostname bind after.
+- **GitHub secret `CORTEX_API_BASE`:** set to the live FQDN above (no trailing slash)
+  until custom domain is bound; then switch to `https://cortex-api.desertecho.org`.
+
+### Single-port MCP approach (locked)
+`createHttpApp()` mounts `router` then `mountMcp(app)`. One listen, one ACA
+ingress. `npm run mcp` remains optional dual-port local debug only.
+
+---
+
 ## 2026-07-10 — keep-alive + repo layout
 
 - **Keep-alive method:** GitHub Action every 15m hits `GET {CORTEX_API_BASE}/health`.

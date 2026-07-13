@@ -51,13 +51,17 @@ Auth: header `x-api-key: <CORTEX_API_KEY>` (or `Authorization: Bearer …`). `/h
 
 ### MCP door (Claude Desktop)
 
-Remote HTTP/SSE (not stdio). Tools: `retain`, `recall`, `search`, `pin`, `promote`.
+Remote HTTP/SSE (not stdio), **same port as HTTP** (single ingress):
+
+`POST /mcp` — tools: `retain`, `recall`, `search`, `pin`, `promote`
 
 ```bash
-npm run mcp            # MCP over streamable HTTP (see backend package scripts)
+npm run dev            # both doors on PORT (default 8787)
+# optional local dual-port debug only:
+npm run mcp            # /mcp only on MCP_PORT
 ```
 
-Point Claude Desktop at the deployed remote MCP URL with the shared API key (when wired).
+Point Claude Desktop at `https://<api-host>/mcp` with the shared API key.
 
 ## Keep-alive
 

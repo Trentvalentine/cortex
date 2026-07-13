@@ -10,3 +10,10 @@ coverage/
 *.tsbuildinfo
 .vscode/
 .idea/
+
+backend/.env
+backend/.deploy/
+backend/cortex-api.tgz
+backend/.deploy-blob-url.txt
+backend/containerapp.yaml
+

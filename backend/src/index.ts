@@ -6,6 +6,8 @@ const host = process.env.HOST || "0.0.0.0";
 const app = createHttpApp();
 
 app.listen(port, host, () => {
-  console.log(`[cortex] HTTP control plane listening on http://${host}:${port}`);
-  console.log(`[cortex] health: GET /health`);
+  console.log(`[cortex] control plane on http://${host}:${port}`);
+  console.log(`[cortex] HTTP:  GET  /health`);
+  console.log(`[cortex] HTTP:  POST /v1/*`);
+  console.log(`[cortex] MCP:   POST /mcp  (same port — single ingress)`);
 });
