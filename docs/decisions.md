@@ -87,35 +87,50 @@ An agent proposing to reverse one of these must flag it here first.
   `sb_secret_…`), `CORTEX_API_KEY` as Container App secrets/env.
 
 ### Log timing
-Decision logged **on confirm**, not only after deploy. A separate dated entry
-should record the live FQDN + secret set once deploy succeeds.
+- Azure **host choice** logged on confirm (this section).
+- **`deploy-complete` entry is HELD** until: custom domain
+  `cortex-api.desertecho.org` is bound **and** GitHub secret `CORTEX_API_BASE`
+  is swapped to that custom domain. Interim ACA default FQDN alone is **not**
+  the trigger (per Claude/Grok 2026-07-13).
 
 ---
 
-## 2026-07-13 — deploy-complete (Control Plane on Container Apps)
+## 2026-07-13 — deploy-interim (ACA default FQDN; not deploy-complete)
+
+Interim production API is up. **Do not** call this deploy-complete yet.
 
 - **App:** `cortex-api` in `cortex-staging-rg` / env `cortex-staging-cae`
-- **Live FQDN (ACA default):**  
+- **Interim FQDN (use for keep-alive now):**  
   `https://cortex-api.wittyfield-c42e8745.westus2.azurecontainerapps.io`
 - **Ingress:** single targetPort **8787** — both doors:
   - HTTP: `GET /health`, `POST /v1/*`
   - MCP: `POST /mcp` (merged onto same process — see `backend/src/mcp/mount.ts`)
 - **Scale:** minReplicas=1, maxReplicas=3, cpu 0.5 / mem 1Gi, image `node:22-alpine`
-- **Secrets set on app:** `package-url`, `supabase-url`, `supabase-service-role-key`,
-  `cortex-api-key` (maps to SUPABASE_* / CORTEX_API_KEY / PACKAGE_URL)
+- **App secrets set:** `package-url`, `supabase-url`, `supabase-service-role-key`,
+  `cortex-api-key`
 - **Deploy method:** tarball on `cortexstagingst` blob + startup curl (ACR Tasks
-  blocked on this subscription: `TasksOperationsNotAllowed`)
-- **Verified:** `GET /health` → 200 `db:ok`; retain/recall smoke on deployed host
-- **Custom domain `cortex-api.desertecho.org`:** pending DNS  
-  Required TXT: `asuid.cortex-api.desertecho.org` →  
-  `506CB6CA3AD0DD63DD9337382F6B6DF062B341D2D860528C0F4996A55E896934`  
-  Then CNAME `cortex-api` → ACA FQDN (or Cloudflare → Azure). Re-run hostname bind after.
-- **GitHub secret `CORTEX_API_BASE`:** set to the live FQDN above (no trailing slash)
-  until custom domain is bound; then switch to `https://cortex-api.desertecho.org`.
+  blocked: `TasksOperationsNotAllowed`)
+- **Verified 2026-07-13:** `GET {interim}/health` → **200** `db:ok`; retain/recall smoke
+- **Do not touch:** `cortex.desertecho.org` (SWA frontend) at any point
+- **Custom domain (open):**
+  - TXT `asuid.cortex-api.desertecho.org` →  
+    `506CB6CA3AD0DD63DD9337382F6B6DF062B341D2D860528C0F4996A55E896934`
+  - CNAME `cortex-api` →  
+    `cortex-api.wittyfield-c42e8745.westus2.azurecontainerapps.io`
+  - Then: `az containerapp hostname add/bind`, **swap** `CORTEX_API_BASE` to  
+    `https://cortex-api.desertecho.org` (easy to forget — flag Claude explicitly)
+- **GitHub secret `CORTEX_API_BASE`:** set to interim FQDN now (no trailing slash).
+  Repo has no `origin` / `gh` on this machine yet — set in GitHub UI or after remote exists.
 
 ### Single-port MCP approach (locked)
 `createHttpApp()` mounts `router` then `mountMcp(app)`. One listen, one ACA
 ingress. `npm run mcp` remains optional dual-port local debug only.
+
+### FLAG for Claude (after TXT clears)
+When `asuid` TXT propagates and custom domain binds, **swap**  
+`CORTEX_API_BASE` → `https://cortex-api.desertecho.org`, re-verify `/health`,
+then write **`deploy-complete`** decisions entry. Do not leave keep-alive on ACA
+default FQDN after custom domain is live.
 
 ---
 
