@@ -4,7 +4,7 @@ let client: SupabaseClient | null = null;
 
 /**
  * Server-side Supabase client.
- * Prefer SUPABASE_SERVICE_ROLE_KEY so RLS does not block the control plane.
+ * Prefer SUPABASE_SERVICE_ROLE_KEY / sb_secret_… so RLS does not block the control plane.
  */
 export function getDb(): SupabaseClient {
   if (client) return client;
@@ -19,8 +19,15 @@ export function getDb(): SupabaseClient {
     );
   }
 
+  // Secret keys (sb_secret_…) reject browser User-Agents with 401.
   client = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      headers: {
+        "User-Agent": "cortex-control-plane/0.1",
+        "X-Client-Info": "cortex-backend@0.1.0",
+      },
+    },
   });
   return client;
 }
