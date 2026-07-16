@@ -1,0 +1,25 @@
+{
+  "deployment_mode": "local",
+  "api_base": "",
+  "shell_origin": "http://127.0.0.1:8765",
+  "engines": {
+    "hermes": "http://127.0.0.1:9119",
+    "hermes_profile": "cortex",
+    "aegis": "http://127.0.0.1:8091",
+    "specter_ui": "http://127.0.0.1:8000",
+    "specter_api": "http://127.0.0.1:8000",
+    "shroud": "http://127.0.0.1:9095",
+    "approval": "http://127.0.0.1:9092",
+    "omi": "https://app.omi.me",
+    "synapse_gateway": "http://127.0.0.1:8787",
+    "nexus": "http://127.0.0.1:9091"
+  },
+  "auth": {
+    "enabled": false,
+    "tenant_id": "",
+    "client_id": "",
+    "api_scope": "",
+    "redirect_uri": "http://127.0.0.1:8765/"
+  },
+  "notes": "Default config — local Cortex OS remains authoritative until cloud launch checklist passes."
+}

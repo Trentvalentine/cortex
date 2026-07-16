@@ -1,0 +1,1 @@
+import{t as e}from"./jsxRuntime.module-B0rnvMo7.js";import{t}from"./_EngineFrame-CMQXlrZO.js";function n(){return e(t,{engineName:`specter`,urlKey:`specter_ui`,displayName:`Specter`,description:`AI and data processing engine.`})}export{n as default};

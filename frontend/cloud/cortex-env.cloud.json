@@ -1,0 +1,26 @@
+{
+  "deployment_mode": "cloud",
+  "api_base": "https://cortex-api.desertecho.org",
+  "shell_origin": "https://cortex.desertecho.org",
+  "engines": {
+    "hermes": "https://cortex-hermes.desertecho.org/?profile=cortex",
+    "hermes_profile": "cortex",
+    "aegis": "https://cortex-aegis.desertecho.org",
+    "specter_ui": "https://cortex-specter.desertecho.org",
+    "specter_api": "https://cortex-specter.desertecho.org",
+    "shroud": "https://cortex-shroud.desertecho.org",
+    "approval": "https://cortex-api.desertecho.org/engines/approval",
+    "omi": "https://app.omi.me",
+    "synapse_gateway": "https://cortex.desertecho.org/engines/synapse",
+    "nexus": "https://cortex.desertecho.org/engines/nexus"
+  },
+  "auth": {
+    "enabled": true,
+    "tenant_id": "a4b4cf0e-e1b4-45c0-a40b-04504ff161a5",
+    "client_id": "b75f6db0-5671-4d4e-88f7-582ee486d41b",
+    "api_scope": "api://4e26c499-b4b6-4224-a2de-413cca5b3e79/Cortex.Read",
+    "redirect_uri": "https://cortex.desertecho.org/",
+    "post_logout_redirect_uri": "https://cortex.desertecho.org/"
+  },
+  "notes": "Staging template — activate via ?cortex_env=cloud. Local :8765 remains authoritative until launch."
+}

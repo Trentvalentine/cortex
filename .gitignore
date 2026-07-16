@@ -14,6 +14,13 @@ coverage/
 backend/.env
 backend/.deploy/
 backend/cortex-api.tgz
+backend/cortex-api-*.tgz
+backend/cortex-api-*-bundled.tgz
 backend/.deploy-blob-url.txt
 backend/containerapp.yaml
 
+# Build archives
+frontend-v2-archive/
+
+# cortex-frontend dev dependencies
+cortex-frontend/node_modules/

@@ -1,0 +1,1 @@
+import{t as e}from"./jsxRuntime.module-B0rnvMo7.js";import{t}from"./_EngineFrame-CMQXlrZO.js";function n(){return e(t,{engineName:`aegis`,displayName:`Aegis`,description:`Security and monitoring engine.`})}export{n as default};

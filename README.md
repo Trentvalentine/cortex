@@ -1,78 +1,121 @@
 # Cortex
 
-Memory Control Plane — shared persistent memory for Claude Desktop, Grok-Build, and phone clients.
+**Cortex OS** — shell + Memory Control Plane + engines.
 
-**Acceptance test (v1):** switch Claude Desktop ↔ Grok-Build, call `recall`, get last session context without re-explaining. That is done.
+| Layer | URL | Host |
+|-------|-----|------|
+| **Shell** | https://cortex.desertecho.org | Azure Static Web Apps |
+| **Control plane** | https://cortex-api.desertecho.org | Azure Container Apps |
+| **Engines** | per-env URLs (Option A: shell → engine direct) | Separate services |
+| **DB** | Supabase | memories, home_*, audit |
+
+**v1 done:** Claude ↔ Grok `recall` via control plane.  
+**P2.1:** Shared Home namespaces (code in repo; apply migration + deploy).  
+**OS:** Shell in `frontend/`; engines online via direct URLs (Option A).
+
+## Architecture (Option A)
+
+```
+Browser  →  cortex.desertecho.org (static shell)
+              ├─ api_base  →  cortex-api.desertecho.org  (/health, /v1/*, /mcp)
+              └─ engines.* →  Hermes, Specter, … (direct HTTPS)
+
+Agents   →  cortex-api.desertecho.org/mcp
+```
+
+**Hostname split:** shell ≠ control plane. Engines are separate services, not forbade by that split.
 
 ## Layout
 
 ```
 cortex/
 ├── README.md
-├── docs/decisions.md          # locked decisions — read before changing scope
-├── db/migrations/             # schema only lives here
-├── backend/                   # Node / TypeScript Control Plane
-│   └── src/
-│       ├── core/              # all memory logic (single brain)
-│       ├── http/              # HTTP door (Grok / phone) + /health
-│       └── mcp/               # remote MCP door (Claude Desktop)
-└── .github/workflows/         # keep-alive pinger
+├── docs/decisions.md
+├── docs/shared-home.md
+├── frontend/                  # OS shell (SWA)
+│   ├── index.html
+│   ├── cloud/                 # env JSON (production/staging/local)
+│   └── *.js / *.css
+├── db/migrations/
+├── backend/                   # Control plane (Node)
+└── .github/workflows/
 ```
 
 Rules:
 
-- One control plane. Both doors import `backend/src/core/` only.
-- No dual write paths. No root scripts. Schema only via `db/migrations/`.
-- See `docs/decisions.md` for v1 scope and deferred work.
+- One control plane brain: doors import `backend/src/core/` only.
+- Schema only via `db/migrations/`.
+- Shell never dual-writes memory; all durable memory/home goes through the API.
 
-## Backend (local)
+## Control plane (backend)
 
 ```bash
 cd backend
-cp .env.example .env   # fill SUPABASE_* and CORTEX_API_KEY
+cp .env.example .env
 npm install
-npm run dev            # HTTP on PORT (default 8787)
+npm run dev   # PORT 8787 — HTTP + MCP
 ```
 
-Apply migration once in Supabase SQL editor (or CLI): `db/migrations/001_init.sql`.
+Migrations (Supabase SQL editor, in order):
 
-### Endpoints (HTTP door)
+1. `db/migrations/001_init.sql`
+2. `db/migrations/002_shared_home.sql`
 
-| Method | Path | Notes |
-|--------|------|--------|
-| GET | `/health` | `SELECT 1` against Supabase — keep-alive target |
-| POST | `/v1/retain` | body: content, tier?, session_id?, project_id?, client? |
-| POST | `/v1/recall` | body: session_id?, project_id?, client? |
-| POST | `/v1/search` | body: query, client? |
-| POST | `/v1/pin` | body: memory_id, client? |
-| POST | `/v1/promote` | body: memory_id, tier, client? |
+### HTTP
 
-Auth: header `x-api-key: <CORTEX_API_KEY>` (or `Authorization: Bearer …`). `/health` is open for keep-alive.
+| Path | Role |
+|------|------|
+| `GET /health` | keep-alive |
+| `POST /v1/retain\|recall\|search\|pin\|promote` | session memory |
+| `POST /v1/home/*` | Shared Home |
+| `POST /v1/secrets/*` | isolated secrets |
+| `POST /mcp` | remote MCP |
 
-### MCP door (Claude Desktop)
+Auth: `x-api-key` or `Authorization: Bearer` (`CORTEX_API_KEY`). `/health` public.
 
-Remote HTTP/SSE (not stdio), **same port as HTTP** (single ingress):
+### MCP tools
 
-`POST /mcp` — tools: `retain`, `recall`, `search`, `pin`, `promote`
+Memory: `retain`, `recall`, `search`, `pin`, `promote`  
+Home: `home_put`, `home_get`, `home_list`, `home_delete`, `home_search`  
+Secrets: `secret_put`, `secret_get`, `secret_list`, `secret_delete`
+
+## Frontend (shell)
 
 ```bash
-npm run dev            # both doors on PORT (default 8787)
-# optional local dual-port debug only:
-npm run mcp            # /mcp only on MCP_PORT
+# Static files — deploy to SWA cortex-os-staging
+# Production env: frontend/cloud/cortex-env.production.json
 ```
 
-Point Claude Desktop at `https://<api-host>/mcp` with the shared API key.
+- `api_base` → control plane  
+- `engines.*` → direct engine URLs (Option A)  
+- Missing engines: UI offline, not SWA `/api/*` 404s
 
-## Keep-alive
+## Engines (Option A)
 
-`.github/workflows/keepalive.yml` pings `GET {CORTEX_API_BASE}/health` on a schedule so Azure idle + Supabase 7-day pause stay at bay. Repo secrets: `CORTEX_API_BASE` (e.g. `https://cortex-api.desertecho.org`).
+Configured in `frontend/cloud/cortex-env.production.json`. Shell calls them **directly**.
 
-## Hosting
+| Key | Intended host (when online) |
+|-----|------------------------------|
+| `hermes` | https://cortex-hermes.desertecho.org |
+| `specter_*` | https://cortex-specter.desertecho.org |
+| `aegis` | https://cortex-aegis.desertecho.org |
+| `omi` | https://app.omi.me (external) |
 
-- Backend: Azure (`cortex.desertecho.org` / API host)
-- DB: Supabase project `rfloeeikqfbuxecskfto`
-- Frontend shell: separate — not this repo’s job in v1
+Bring each online as its own Container App (or stable URL), then set the env URL and redeploy SWA.
 
-## Phase 2 (do not build yet)
+## Hosting ops
 
-Dreaming Agent, Shared Home, Omi, Web OS Agents, vectors, tag taxonomy, per-actor keys.
+- RG: `cortex-staging-rg` / env `cortex-staging-cae` / West US 2  
+- SWA: `cortex-os-staging`  
+- ACA: `cortex-api`  
+- Keep-alive: `.github/workflows/keepalive.yml` → `CORTEX_API_BASE`
+
+## Phase status
+
+| Item | Status |
+|------|--------|
+| Control plane memory + MCP | Live (deploy 0.2.0 for Shared Home) |
+| Shared Home code | In repo — needs migration + deploy |
+| Shell in monorepo | `frontend/` |
+| Engines online | WIP — env URLs reserved; deploy Hermes first (P0) |
+| Option B gateway | Deferred |

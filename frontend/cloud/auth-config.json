@@ -1,0 +1,27 @@
+{
+  "enabled": true,
+  "provider": "microsoft-entra-id",
+  "spa": {
+    "client_id": "b75f6db0-5671-4d4e-88f7-582ee486d41b",
+    "tenant_id": "a4b4cf0e-e1b4-45c0-a40b-04504ff161a5",
+    "redirect_uri": "https://cortex.desertecho.org/",
+    "post_logout_redirect_uri": "https://cortex.desertecho.org/",
+    "scopes": ["openid", "profile", "offline_access", "api://4e26c499-b4b6-4224-a2de-413cca5b3e79/Cortex.Read"]
+  },
+  "api": {
+    "application_id_uri": "api://4e26c499-b4b6-4224-a2de-413cca5b3e79",
+    "scopes": {
+      "Cortex.Read": "Read Cortex personal and work data",
+      "Cortex.Write": "Write Cortex personal and work data"
+    }
+  },
+  "cloud_redirect_uris": [
+    "https://cortex.desertecho.org/",
+    "https://cortex.desertecho.org/auth/callback"
+  ],
+  "local_redirect_uris": [
+    "http://127.0.0.1:8765/",
+    "http://localhost:8765/"
+  ],
+  "notes": "Populate spa.client_id after Entra app registration (cloud/entra/README.md). Runtime auth is gated by cortex-env JSON auth.enabled — local stays false."
+}

@@ -25,8 +25,8 @@ export function getDb(): SupabaseClient {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
       headers: {
-        "User-Agent": "cortex-control-plane/0.1",
-        "X-Client-Info": "cortex-backend@0.1.0",
+        "User-Agent": "cortex-control-plane/0.2",
+        "X-Client-Info": "cortex-backend@0.2.0",
       },
       fetch: (...args: Parameters<typeof fetch>) => fetch(...args),
     },
@@ -54,7 +54,7 @@ export async function healthCheckDb(): Promise<
       headers: {
         apikey: key,
         Authorization: `Bearer ${key}`,
-        "User-Agent": "cortex-control-plane/0.1",
+        "User-Agent": "cortex-control-plane/0.2",
         Accept: "application/json",
       },
     });

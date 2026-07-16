@@ -1,0 +1,1 @@
+import{t as e}from"./jsxRuntime.module-B0rnvMo7.js";import{t}from"./_EngineFrame-CMQXlrZO.js";function n(){return e(t,{engineName:`synapse`,urlKey:`synapse_gateway`,displayName:`Synapse`,description:`Integration gateway and data sync engine.`})}export{n as default};
