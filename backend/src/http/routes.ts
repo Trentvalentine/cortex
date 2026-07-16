@@ -41,7 +41,7 @@ router.get("/health", async (_req: Request, res: Response) => {
   const db = await healthCheckDb();
   const body = {
     ok: db.ok,
-    version: "0.3.2",
+    version: "0.3.3",
     service: "cortex-control-plane",
     features: ["memory", "shared-home", "secrets"],
     db: db.ok ? "ok" : "error",
@@ -420,4 +420,132 @@ router.get("/api/vault/download/:id", offline("vault"));
 // NEW v0.3.2 — geocode was missing, caused silent fetch errors on project map
 router.get("/api/geocode", (_req: Request, res: Response) => {
   res.json({ error: "service-offline", lat: null, lon: null });
+});
+
+// ── NEW v0.3.3 ────────────────────────────────────────────────────────────────
+
+// Blucor pages added in Vite rewrite (new routes not in v0.3.2)
+router.get("/api/blucor/employees/terminations", (_req: Request, res: Response) => {
+  res.json({ error: "service-offline", terminations: [] });
+});
+router.get("/api/blucor/equipment", (_req: Request, res: Response) => {
+  res.json({ error: "service-offline", equipment: [] });
+});
+router.get("/api/blucor/equipment/service", (_req: Request, res: Response) => {
+  res.json({ error: "service-offline", service_items: [] });
+});
+router.get("/api/blucor/equipment/registration", (_req: Request, res: Response) => {
+  res.json({ error: "service-offline", registrations: [] });
+});
+router.get("/api/blucor/equipment/location", (_req: Request, res: Response) => {
+  res.json({ error: "service-offline", locations: [] });
+});
+router.get("/api/blucor/reimbursement", (_req: Request, res: Response) => {
+  res.json({ error: "service-offline", reimbursements: [], pending_count: 0, total_amount: 0 });
+});
+router.get("/api/blucor/equipment/ops", (_req: Request, res: Response) => {
+  res.json({ error: "service-offline", ops: [] });
+});
+
+// Integrations auth status — called by Integrations settings page
+router.get("/api/integrations/auth", (_req: Request, res: Response) => {
+  res.json({ error: "service-offline", integrations: [], failing_count: 0 });
+});
+
+// Brief — called by Dashboard/Brief page
+router.get("/api/brief", (_req: Request, res: Response) => {
+  res.json({ error: "service-offline", sections: [], date: null });
+});
+
+// REST-style home — frontend api.ts uses /api/home/... not /v1/home/...
+// Namespace "dashboards" is the allowed shared namespace for UI state.
+// search must be registered before /:key or "search" gets captured as a key param
+router.get("/api/home/search", async (req: Request, res: Response) => {
+  try {
+    const q = String(req.query.q ?? "");
+    const results = await homeSearch({ query: q, namespace: "dashboards", client: "cortex" });
+    res.json({ keys: results });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err), keys: [] });
+  }
+});
+router.get("/api/home", async (req: Request, res: Response) => {
+  try {
+    const prefix = req.query.prefix ? String(req.query.prefix) : null;
+    const items = await homeList({ namespace: "dashboards", prefix, client: "cortex" });
+    res.json({ keys: items });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err), keys: [] });
+  }
+});
+router.get("/api/home/:key", async (req: Request, res: Response) => {
+  try {
+    const entry = await homeGet({ namespace: "dashboards", path: req.params.key, client: "cortex" });
+    if (!entry) { res.status(404).json({ error: "not-found" }); return; }
+    res.json(entry);
+  } catch (err) {
+    res.status(404).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+router.put("/api/home/:key", async (req: Request, res: Response) => {
+  try {
+    const entry = await homePut({
+      namespace: "dashboards",
+      path: req.params.key,
+      content: String(req.body?.value ?? ""),
+      client: "cortex",
+    });
+    res.json(entry);
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+router.delete("/api/home/:key", async (req: Request, res: Response) => {
+  try {
+    const result = await homeDelete({ namespace: "dashboards", path: req.params.key, client: "cortex" });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+
+// REST-style secrets — stubs until home_secrets DB table is provisioned.
+// Store secrets in dashboards namespace under "secrets/" prefix as a functional workaround.
+router.get("/api/secrets", async (_req: Request, res: Response) => {
+  try {
+    const items = await homeList({ namespace: "dashboards", prefix: "secrets/", client: "cortex" });
+    res.json({ keys: items });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err), keys: [] });
+  }
+});
+router.get("/api/secrets/:key", async (req: Request, res: Response) => {
+  try {
+    const entry = await homeGet({ namespace: "dashboards", path: `secrets/${req.params.key}`, client: "cortex" });
+    if (!entry) { res.status(404).json({ error: "not-found" }); return; }
+    res.json({ key: req.params.key, value: entry.content });
+  } catch (err) {
+    res.status(404).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+router.put("/api/secrets/:key", async (req: Request, res: Response) => {
+  try {
+    await homePut({
+      namespace: "dashboards",
+      path: `secrets/${req.params.key}`,
+      content: String(req.body?.value ?? ""),
+      client: "cortex",
+    });
+    res.json({ key: req.params.key });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+router.delete("/api/secrets/:key", async (req: Request, res: Response) => {
+  try {
+    const result = await homeDelete({ namespace: "dashboards", path: `secrets/${req.params.key}`, client: "cortex" });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+  }
 });
